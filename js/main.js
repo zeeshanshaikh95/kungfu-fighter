@@ -222,7 +222,7 @@ class Game {
       drawSelect(ctx, this);
     } else if (this.match) {
       const m = this.match;
-      drawStage(ctx, m.cam, this.t);
+      drawStage(ctx, m.cam, this.t, true);
       m.drawWorld(ctx);
       const touchMode = !!(this.touch && this.touch.enabled);
       drawHUD(ctx, m, touchMode);

@@ -44,7 +44,7 @@ const PETALS = (() => {
 
 let lastT = 0;
 
-export function drawStage(ctx, cam, t) {
+export function drawStage(ctx, cam, t, showGate = false) {
   const dt = Math.min(0.05, Math.max(0, t - lastT));
   lastT = t;
   const cx = cam.x || 0;
@@ -56,7 +56,7 @@ export function drawStage(ctx, cam, t) {
   drawMountains(ctx, cx);
   drawGreatWall(ctx, cx);
   drawSkyline(ctx, cx, t);
-  drawGate(ctx, cx, t);
+  if (showGate) drawGate(ctx, cx, t);
   drawWall(ctx, cx, t);
   drawGround(ctx, cx, zoom, t);
   drawFog(ctx, t);
