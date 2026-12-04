@@ -561,6 +561,7 @@ export class Match {
   }
 
   onSuper(f) {
+    this.superBy = f;
     this.superFlash = 1;
     this.hitstop = Math.max(this.hitstop, 0.26);
     this.cam.shake = Math.max(this.cam.shake, 18);

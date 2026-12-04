@@ -5,9 +5,14 @@ import { Match } from './fight.js';
 import { drawTitle, drawSelect, drawHUD, drawResult, drawPause } from './hud.js';
 import { aiIntent, makeAI } from './ai.js';
 import { audio } from './audio.js';
+import { TouchControls } from './touch.js';
+import { preloadArt } from './art.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
+
+// design-space -> screen mapping, shared with the touch controls
+const viewport = { scale: 1, offX: 0, offY: 0 };
 
 let dpr = 1;
 let viewScale = 1;
@@ -27,6 +32,9 @@ function resize() {
   viewScale = Math.min(cssW / VIEW.w, cssH / VIEW.h);
   offX = (cssW - VIEW.w * viewScale) / 2;
   offY = (cssH - VIEW.h * viewScale) / 2;
+  viewport.scale = viewScale;
+  viewport.offX = offX;
+  viewport.offY = offY;
 }
 
 class Game {
@@ -216,9 +224,11 @@ class Game {
       const m = this.match;
       drawStage(ctx, m.cam, this.t);
       m.drawWorld(ctx);
-      drawHUD(ctx, m);
+      const touchMode = !!(this.touch && this.touch.enabled);
+      drawHUD(ctx, m, touchMode);
       if (m.finished) drawResult(ctx, m);
       else if (m.paused) drawPause(ctx);
+      else if (touchMode) this.touch.draw(ctx, this);
     }
 
     ctx.restore();
@@ -227,6 +237,8 @@ class Game {
 
 const game = new Game();
 window.kungfu = game;
+game.touch = new TouchControls(canvas, game, viewport);
+preloadArt();
 
 resize();
 window.addEventListener('resize', resize);

@@ -30,6 +30,54 @@ body {
   -webkit-user-select: none;
 }
 
+#rotate {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 28px;
+  text-align: center;
+  color: #f6e6c4;
+  background: radial-gradient(circle at 50% 40%, #16101f 0%, #05040a 70%);
+}
+
+#rotate .rotate-icon {
+  font-size: 64px;
+  line-height: 1;
+  color: #ffb347;
+  animation: kb-rotate 2.6s ease-in-out infinite;
+}
+
+#rotate p {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+#rotate span {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: #9d95ae;
+  text-transform: uppercase;
+}
+
+@keyframes kb-rotate {
+  0%, 40% { transform: rotate(0deg); }
+  60%, 100% { transform: rotate(90deg); }
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  #rotate {
+    display: flex;
+  }
+}
+
 noscript {
   position: fixed;
   inset: 0;

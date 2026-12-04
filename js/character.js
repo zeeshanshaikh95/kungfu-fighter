@@ -26,26 +26,48 @@ function limb(ctx, a, b, ra, rb, hex, dim = 1, outline = true) {
   const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
   const nx = -Math.sin(ang);
   const ny = Math.cos(ang);
-  const g = ctx.createLinearGradient(a[0] - nx * ra, a[1] - ny * ra, a[0] + nx * ra, a[1] + ny * ra);
-  g.addColorStop(0, adjust(hex, 1.24 * dim));
-  g.addColorStop(0.42, adjust(hex, 1.0 * dim));
-  g.addColorStop(1, adjust(hex, 0.56 * dim));
+  // flat base tone
   limbPath(ctx, a, b, ra, rb);
-  ctx.fillStyle = g;
+  ctx.fillStyle = adjust(hex, 1.04 * dim);
   ctx.fill();
 
-  // specular strip along the lit side
+  // hard-edged cel shadows on the side away from the moon
+  ctx.save();
+  limbPath(ctx, a, b, ra, rb);
+  ctx.clip();
   ctx.beginPath();
-  ctx.moveTo(a[0] - nx * ra * 0.4, a[1] - ny * ra * 0.4);
-  ctx.lineTo(b[0] - nx * rb * 0.4, b[1] - ny * rb * 0.4);
-  ctx.strokeStyle = rgba('#ffffff', 0.18 * dim);
-  ctx.lineWidth = Math.max(1.6, ra * 0.3);
+  ctx.moveTo(a[0] + nx * ra * 0.06, a[1] + ny * ra * 0.06);
+  ctx.lineTo(a[0] + nx * ra * 2, a[1] + ny * ra * 2);
+  ctx.lineTo(b[0] + nx * rb * 2, b[1] + ny * rb * 2);
+  ctx.lineTo(b[0] + nx * rb * 0.06, b[1] + ny * rb * 0.06);
+  ctx.closePath();
+  ctx.fillStyle = rgba('#0b0b16', 0.3 * dim);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(a[0] + nx * ra * 0.46, a[1] + ny * ra * 0.46);
+  ctx.lineTo(a[0] + nx * ra * 2, a[1] + ny * ra * 2);
+  ctx.lineTo(b[0] + nx * rb * 2, b[1] + ny * rb * 2);
+  ctx.lineTo(b[0] + nx * rb * 0.46, b[1] + ny * rb * 0.46);
+  ctx.closePath();
+  ctx.fillStyle = rgba('#0b0b16', 0.24 * dim);
+  ctx.fill();
+  ctx.restore();
+
+  // warm rim light along the lit edge
+  ctx.beginPath();
+  ctx.moveTo(a[0] - nx * ra * 0.66, a[1] - ny * ra * 0.66);
+  ctx.lineTo(b[0] - nx * rb * 0.66, b[1] - ny * rb * 0.66);
+  ctx.strokeStyle = rgba('#fff1d6', 0.3 * dim);
+  ctx.lineWidth = Math.max(2, ra * 0.32);
   ctx.lineCap = 'round';
   ctx.stroke();
 
   if (outline) {
-    ctx.strokeStyle = rgba('#05060b', 0.55);
-    ctx.lineWidth = 2.6;
+    limbPath(ctx, a, b, ra, rb);
+    ctx.strokeStyle = rgba('#06060e', 0.82);
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
     ctx.stroke();
   }
 }
@@ -86,8 +108,8 @@ function drawShoe(ctx, foot, P, look, dim, back) {
   ctx.closePath();
   ctx.fillStyle = g;
   ctx.fill();
-  ctx.strokeStyle = rgba('#05060b', 0.6);
-  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = rgba('#06060e', 0.85);
+  ctx.lineWidth = 3;
   ctx.stroke();
 
   // sole
@@ -160,11 +182,11 @@ function drawArm(ctx, sh, el, hand, P, look, back, t) {
   g.addColorStop(0.7, adjust(fistHex, 0.98 * dim));
   g.addColorStop(1, adjust(suit ? P.trimDark : P.skinDark, 0.9 * dim));
   ctx.beginPath();
-  ctx.ellipse(hand[0] + 1, hand[1], 11.5, 10, -0.18, 0, TAU);
+  ctx.ellipse(hand[0] + 1, hand[1], 12.5, 11, -0.18, 0, TAU);
   ctx.fillStyle = g;
   ctx.fill();
-  ctx.strokeStyle = rgba('#05060b', 0.5);
-  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = rgba('#06060e', 0.8);
+  ctx.lineWidth = 2.6;
   ctx.stroke();
 
   // knuckles + thumb
@@ -310,8 +332,9 @@ function drawTorso(ctx, P, look, j, t) {
   smoothClosed(ctx, shape);
   ctx.fillStyle = g;
   ctx.fill();
-  ctx.strokeStyle = rgba('#05060b', 0.52);
-  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = rgba('#06060e', 0.8);
+  ctx.lineWidth = 3.2;
+  ctx.lineJoin = 'round';
   ctx.stroke();
 
   ctx.save();
@@ -728,8 +751,8 @@ function drawHead(ctx, P, look, j, t, opts) {
   ctx.ellipse(0, 0, 22.5, 27, 0, 0, TAU);
   ctx.fillStyle = g;
   ctx.fill();
-  ctx.strokeStyle = rgba('#05060b', 0.45);
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = rgba('#06060e', 0.8);
+  ctx.lineWidth = 2.8;
   ctx.stroke();
 
   if (look.hair !== 'mask') drawFace(ctx, P);

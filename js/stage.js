@@ -54,7 +54,9 @@ export function drawStage(ctx, cam, t) {
   drawStars(ctx, t);
   drawMoon(ctx, cx);
   drawMountains(ctx, cx);
+  drawGreatWall(ctx, cx);
   drawSkyline(ctx, cx, t);
+  drawGate(ctx, cx, t);
   drawWall(ctx, cx, t);
   drawGround(ctx, cx, zoom, t);
   drawFog(ctx, t);
@@ -289,19 +291,162 @@ function banner(ctx, x, y, w, h, t) {
   ctx.lineWidth = 2;
   ctx.stroke();
 
+  // gold character on the silk
+  ctx.save();
+  ctx.font = '46px "Songti SC", "SimSun", "STSong", "Microsoft YaHei", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = rgba('#ffb15c', 0.65);
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = rgba('#f7c95f', 0.9);
+  ctx.fillText(BANNER_GLYPHS[Math.abs(Math.round(x / 260)) % BANNER_GLYPHS.length], x + w / 2, y + h * 0.46);
+  ctx.restore();
+}
+
+const BANNER_GLYPHS = ['\u6B66', '\u9F8D', '\u62F3', '\u6C23'];
+
+function roofTier(ctx, x, y, w, h, dark, light) {
   ctx.beginPath();
-  ctx.arc(x + w / 2, y + h * 0.42, 17, 0, TAU);
-  ctx.strokeStyle = rgba('#f2c169', 0.75);
-  ctx.lineWidth = 2.4;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x + w / 2 - 8, y + h * 0.42);
-  ctx.lineTo(x + w / 2 + 8, y + h * 0.42);
-  ctx.moveTo(x + w / 2, y + h * 0.42 - 8);
-  ctx.lineTo(x + w / 2, y + h * 0.42 + 8);
-  ctx.strokeStyle = rgba('#f2c169', 0.65);
+  ctx.moveTo(x - w / 2, y);
+  ctx.quadraticCurveTo(x - w * 0.34, y - h * 0.5, x - w * 0.16, y - h);
+  ctx.lineTo(x + w * 0.16, y - h);
+  ctx.quadraticCurveTo(x + w * 0.34, y - h * 0.5, x + w / 2, y);
+  ctx.quadraticCurveTo(x + w * 0.3, y - h * 0.16, x, y - h * 0.2);
+  ctx.quadraticCurveTo(x - w * 0.3, y - h * 0.16, x - w / 2, y);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, y - h, 0, y);
+  g.addColorStop(0, light);
+  g.addColorStop(1, dark);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = rgba('#05040a', 0.7);
   ctx.lineWidth = 2;
   ctx.stroke();
+
+  // upturned eave tips
+  ctx.beginPath();
+  ctx.moveTo(x - w / 2, y);
+  ctx.quadraticCurveTo(x - w / 2 - 28, y - 12, x - w / 2 - 38, y - 34);
+  ctx.moveTo(x + w / 2, y);
+  ctx.quadraticCurveTo(x + w / 2 + 28, y - 12, x + w / 2 + 38, y - 34);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x - w / 2, y);
+  ctx.quadraticCurveTo(x - w * 0.34, y - h * 0.5, x - w * 0.16, y - h);
+  ctx.lineTo(x + w * 0.16, y - h);
+  ctx.quadraticCurveTo(x + w * 0.34, y - h * 0.5, x + w / 2, y);
+  ctx.closePath();
+  ctx.clip();
+  ctx.strokeStyle = rgba('#0a1512', 0.45);
+  ctx.lineWidth = 1.6;
+  for (let i = 1; i < 7; i++) {
+    const tx = x - w / 2 + (w * i) / 7;
+    ctx.beginPath();
+    ctx.moveTo(tx, y - h);
+    ctx.lineTo(tx, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.beginPath();
+  ctx.moveTo(x - w / 2, y);
+  ctx.quadraticCurveTo(x - w / 2 - 28, y - 12, x - w / 2 - 38, y - 34);
+  ctx.moveTo(x + w / 2, y);
+  ctx.quadraticCurveTo(x + w / 2 + 28, y - 12, x + w / 2 + 38, y - 34);
+  ctx.strokeStyle = rgba(light, 0.95);
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+}
+
+// Chinese memorial arch standing over the plaza, behind the fighters.
+function drawGate(ctx, cx, t) {
+  const x = 800 - cx * 0.8;
+  const baseY = 712;
+  const topY = 352;
+  const span = 232;
+
+  for (const s of [-1, 1]) {
+    const px = x + s * span;
+    const g = ctx.createLinearGradient(px - 18, 0, px + 18, 0);
+    g.addColorStop(0, '#5d131a');
+    g.addColorStop(0.38, '#a52a26');
+    g.addColorStop(1, '#420d14');
+    ctx.fillStyle = g;
+    ctx.fillRect(px - 18, topY, 36, baseY - topY);
+    ctx.fillStyle = rgba('#f2c169', 0.45);
+    ctx.fillRect(px - 18, topY + 30, 36, 5);
+    ctx.fillRect(px - 18, baseY - 84, 36, 5);
+    ctx.fillStyle = '#171225';
+    ctx.fillRect(px - 30, baseY - 40, 60, 40);
+  }
+
+  ctx.fillStyle = '#8c1f21';
+  ctx.fillRect(x - span - 46, topY, (span + 46) * 2, 30);
+  ctx.fillStyle = '#6d161c';
+  ctx.fillRect(x - span - 26, topY + 74, (span + 26) * 2, 14);
+  ctx.fillStyle = rgba('#f2c169', 0.5);
+  ctx.fillRect(x - span - 46, topY + 26, (span + 46) * 2, 4);
+
+  // plaque with the character for martial
+  const pw = 146;
+  const ph = 54;
+  ctx.fillStyle = '#1b1320';
+  ctx.fillRect(x - pw / 2, topY - 64, pw, ph);
+  ctx.strokeStyle = rgba('#f2c169', 0.85);
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x - pw / 2, topY - 64, pw, ph);
+  ctx.save();
+  ctx.font = '54px "Songti SC", "SimSun", "STSong", "Microsoft YaHei", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = rgba('#ffb15c', 0.7);
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = rgba('#f7c95f', 0.92);
+  ctx.fillText('\u6B66', x, topY - 37);
+  ctx.restore();
+
+  roofTier(ctx, x, topY - 70, 424, 58, '#14302a', '#29584a');
+  roofTier(ctx, x, topY - 124, 292, 44, '#14302a', '#29584a');
+
+  // gold finial on the ridge
+  ctx.beginPath();
+  ctx.arc(x, topY - 178, 7, 0, TAU);
+  ctx.fillStyle = rgba('#f2c169', 0.85);
+  ctx.fill();
+
+  lantern(ctx, x - span * 0.78, topY + 54, 0.7, t + 1.7);
+  lantern(ctx, x + span * 0.78, topY + 54, 0.7, t + 2.9);
+}
+
+// The Great Wall riding the far ridge.
+function drawGreatWall(ctx, cx) {
+  const off = -cx * 0.13;
+  const y0 = 560;
+  const ridgeY = (px) => y0 + Math.sin(px * 0.0042) * 30 + Math.sin(px * 0.011 + 1.3) * 9;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-220 + off, ridgeY(-220));
+  for (let px = -220; px <= 1820; px += 40) ctx.lineTo(px + off, ridgeY(px));
+  ctx.lineTo(1820 + off, 700);
+  ctx.lineTo(-220 + off, 700);
+  ctx.closePath();
+  ctx.fillStyle = '#191630';
+  ctx.fill();
+
+  ctx.fillStyle = '#121022';
+  for (let px = -220; px <= 1820; px += 36) ctx.fillRect(px + off, ridgeY(px) - 12, 20, 13);
+
+  for (const tx of [-140, 470, 1120, 1680]) {
+    const ty = ridgeY(tx);
+    ctx.fillStyle = '#141129';
+    ctx.fillRect(tx + off - 28, ty - 50, 56, 56);
+    roof(ctx, tx + off, ty - 50, 82, 28, '#1b1838');
+    ctx.fillStyle = rgba('#ffb15c', 0.55);
+    ctx.fillRect(tx + off - 7, ty - 34, 7, 9);
+  }
+  ctx.restore();
 }
 
 function drawWall(ctx, cx, t) {

@@ -2,6 +2,7 @@ import { CHARACTERS, VIEW, DIFFICULTIES, MAX_POWER } from './data.js';
 import { clamp, lerp, rgba, easeOut, easeOutBack, TAU } from './util.js';
 import { resolvePose, idlePose } from './pose.js';
 import { drawFighterBody } from './character.js';
+import { drawArtPanel, drawArtFace } from './art.js';
 
 const FONT = '"Arial Black", "Segoe UI Black", Impact, system-ui, sans-serif';
 
@@ -47,9 +48,13 @@ export function drawTitle(ctx, game) {
   const t = game.t;
   const cx = 800;
 
-  // flanking fighters
-  drawPortrait(ctx, CHARACTERS[0], 205, 842, 1.18, t, 1, 0.96);
-  drawPortrait(ctx, CHARACTERS[1], 1395, 842, 1.18, t + 1.4, -1, 0.96);
+  // flanking fighters — hand-drawn key art once the images are in
+  if (!drawArtPanel(ctx, CHARACTERS[0].id, 222, 946, 720, 1, 0.98)) {
+    drawPortrait(ctx, CHARACTERS[0], 205, 842, 1.18, t, 1, 0.96);
+  }
+  if (!drawArtPanel(ctx, CHARACTERS[1].id, 1378, 946, 720, -1, 0.98)) {
+    drawPortrait(ctx, CHARACTERS[1], 1395, 842, 1.18, t + 1.4, -1, 0.96);
+  }
 
   ctx.save();
   ctx.translate(cx, 196);
@@ -110,11 +115,14 @@ export function drawTitle(ctx, game) {
   ctx.fillStyle = bar;
   ctx.fillRect(cx - 270, 418, 540, 66);
 
-  txt(ctx, 'PRESS  ENTER  TO START', cx, 450, {
+  const touch = !!(game.touch && game.touch.enabled);
+  txt(ctx, touch ? 'TAP  TO  START' : 'PRESS  ENTER  TO START', cx, 450, {
     size: 42, color: rgba('#fff6d6', blink), stroke: '#0c0810', lw: 10, spacing: 4, glow: '#ff6a2a',
   });
 
-  txt(ctx, 'C   CHOOSE FIGHTER          V   2 PLAYERS', cx, 516, {
+  txt(ctx, touch
+    ? 'PAD  \u00b7  ATTACK  \u00b7  SPECIAL  \u00b7  ULTIMATE'
+    : 'C   CHOOSE FIGHTER          V   2 PLAYERS', cx, 516, {
     size: 16, color: rgba('#e6d9ef', 0.92), stroke: '#0c0810', lw: 4, spacing: 4,
   });
 
@@ -213,7 +221,9 @@ export function drawSelect(ctx, game) {
     ctx.lineTo(0, CARD_H - 96);
     ctx.closePath();
     ctx.clip();
-    drawPortrait(ctx, c, CARD_W / 2 - 6, CARD_H - 84, 0.72, t * 1.0 + i, c.look.hair === 'buns' ? -1 : 1);
+    if (!drawArtPanel(ctx, c.id, CARD_W / 2, CARD_H - 60, 330, 1, 1)) {
+      drawPortrait(ctx, c, CARD_W / 2 - 6, CARD_H - 84, 0.72, t * 1.0 + i, c.look.hair === 'buns' ? -1 : 1);
+    }
     ctx.restore();
 
     // name plate
@@ -310,7 +320,7 @@ function frame(ctx, x, y, w, h, color, tag, t) {
 
 let hudLast = 0;
 
-export function drawHUD(ctx, match) {
+export function drawHUD(ctx, match, touchMode = false) {
   const now = performance.now() / 1000;
   const dt = hudLast ? Math.min(0.06, Math.max(0, now - hudLast)) : 0;
   hudLast = now;
@@ -342,15 +352,22 @@ export function drawHUD(ctx, match) {
     ctx.restore();
   }
 
+  superCutIn(ctx, match);
+
   healthBar(ctx, 84, 44, 596, 34, match.p1, false, match.wins[0]);
   healthBar(ctx, 920, 44, 596, 34, match.p2, true, match.wins[1]);
 
   // timer
   timerPlate(ctx, 800, 62, Math.ceil(match.time));
 
-  // power meters
-  powerMeter(ctx, 92, 846, 470, match.p1, false, t);
-  powerMeter(ctx, 1038, 846, 470, match.p2, true, t);
+  // power meters — lifted under the health bars when the touch pad owns the corners
+  if (touchMode) {
+    powerMeter(ctx, 84, 148, 300, match.p1, false, t);
+    powerMeter(ctx, 1216, 148, 300, match.p2, true, t);
+  } else {
+    powerMeter(ctx, 92, 846, 470, match.p1, false, t);
+    powerMeter(ctx, 1038, 846, 470, match.p2, true, t);
+  }
 
   // combos
   combo(ctx, match.p1, 560, 300, -1);
@@ -381,6 +398,64 @@ export function drawHUD(ctx, match) {
       ctx.restore();
     }
   }
+}
+
+// KOF-style super art: the attacker's face slides in from their side.
+function superCutIn(ctx, match) {
+  const f = match.superBy;
+  if (!f || match.superFlash <= 0) return;
+
+  const k = clamp(match.superFlash, 0, 1);
+  const slide = easeOut(clamp((1 - k) * 4.6, 0, 1));
+  const fade = clamp(k * 3, 0, 1);
+  const left = f.side === 0;
+  const w = 430;
+  const h = 466;
+  const y = 254;
+  const x0 = left ? -w + slide * (w + 58) : VIEW.w - slide * (w + 58);
+
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.beginPath();
+  if (left) {
+    ctx.moveTo(x0, y);
+    ctx.lineTo(x0 + w, y);
+    ctx.lineTo(x0 + w + 72, y + h);
+    ctx.lineTo(x0, y + h);
+  } else {
+    ctx.moveTo(x0 + 72, y);
+    ctx.lineTo(x0 + w, y);
+    ctx.lineTo(x0 + w, y + h);
+    ctx.lineTo(x0, y + h);
+  }
+  ctx.closePath();
+
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = 'rgba(6,5,12,0.9)';
+  ctx.fillRect(x0 - 24, y - 24, w + 140, h + 48);
+  drawArtFace(ctx, f.char.id, x0 - 24, y - 26, w + 96, h + 48, left ? 1 : -1, 1);
+
+  const wash = ctx.createLinearGradient(0, y, 0, y + h);
+  wash.addColorStop(0, rgba(f.char.pal.aura, 0.1));
+  wash.addColorStop(0.55, 'rgba(5,4,10,0.25)');
+  wash.addColorStop(1, 'rgba(5,4,10,0.88)');
+  ctx.fillStyle = wash;
+  ctx.fillRect(x0 - 24, y - 24, w + 140, h + 48);
+  ctx.restore();
+
+  ctx.strokeStyle = rgba(f.char.pal.aura, 0.9);
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.restore();
+
+  const nx = left ? x0 + 148 : x0 + w - 66;
+  txt(ctx, f.char.name, nx, y + h - 58, {
+    size: 38, color: '#fff6d6', stroke: '#0a0710', lw: 8, spacing: 3, alpha: fade,
+  });
+  txt(ctx, 'ULTIMATE ART', nx, y + h - 24, {
+    size: 12, color: f.char.pal.aura, stroke: '#0a0710', lw: 4, spacing: 5, alpha: fade,
+  });
 }
 
 function barPath(ctx, x, y, w, h, skew) {
@@ -576,8 +651,13 @@ export function drawResult(ctx, match) {
     ? (p1Win ? 'PLAYER 1 WINS' : 'PLAYER 2 WINS')
     : (p1Win ? 'YOU WIN' : 'YOU LOSE');
 
-  drawPortrait(ctx, win.char, 320, 792, 1.3, t, 1, 0.95);
-  drawPortrait(ctx, lose.char, 1290, 792, 1.3, t + 1, -1, 0.4);
+  const winFlip = p1Win ? 1 : -1;
+  if (!drawArtPanel(ctx, win.char.id, 300, 916, 720, winFlip, 1)) {
+    drawPortrait(ctx, win.char, 320, 792, 1.3, t, 1, 0.95);
+  }
+  if (!drawArtPanel(ctx, lose.char.id, 1300, 916, 720, -winFlip, 0.3)) {
+    drawPortrait(ctx, lose.char, 1290, 792, 1.3, t + 1, -1, 0.4);
+  }
 
   const band = ctx.createLinearGradient(0, 236, 0, 470);
   band.addColorStop(0, 'rgba(12,8,18,0)');

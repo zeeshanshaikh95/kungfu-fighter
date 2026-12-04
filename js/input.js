@@ -53,6 +53,16 @@ export class Input {
     this.pressed.clear();
   }
 
+  /** Virtual key press, used by the on-screen touch controls. */
+  press(code) {
+    this.down.add(code);
+    this.pressed.add(code);
+  }
+
+  release(code) {
+    this.down.delete(code);
+  }
+
   motion(p, down, fwd, back) {
     const now = performance.now() / 1000;
     const code = down ? (fwd ? 3 : back ? 1 : 2) : fwd ? 6 : back ? 4 : 5;
