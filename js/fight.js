@@ -8,7 +8,7 @@ import {
   hurtPose, koPose, winPose, attackPose,
 } from './pose.js';
 import { drawFighterBody } from './character.js';
-import { drawSprite, drawHit, drawAura } from './sprites.js';
+import { drawSprite, drawHit, drawMove, drawAura } from './sprites.js';
 import { fx } from './fx.js';
 import { audio } from './audio.js';
 
@@ -300,9 +300,17 @@ export class Fighter {
       return { name: 'idle', squash: 1 };
     }
 
-    if (this.air) return { name: 'idle', squash: 1.03 };
+    if (this.air) return { name: 'air', set: 'move', squash: 1 };
     if (this.crouch) return { name: 'idle', squash: 0.87 };
-    if (Math.abs(this.vx) > 30) return { name: 'idle', squash: 1 + Math.sin(this.walkPhase * 2) * 0.025 };
+    if (Math.abs(this.vx) > 30) {
+      const step = Math.floor(this.walkPhase / Math.PI);
+      const even = ((step % 2) + 2) % 2 === 0;
+      return {
+        name: even ? 'walkA' : 'walkB',
+        set: 'move',
+        squash: 1 + Math.sin(this.walkPhase * 2) * 0.018,
+      };
+    }
     return { name: 'idle', squash: 1 + Math.sin(this.animTime * 2.4) * 0.012 };
   }
 
@@ -321,10 +329,16 @@ export class Fighter {
       alpha,
       flash: this.hitFlash > 0 ? this.hitFlash : 0,
     };
-    const drawn = pose.set === 'hit'
-      ? drawHit(ctx, this.char.id, pose.name, 0, 0, SPRITE_HEIGHT, this.facing, opts)
-        || drawSprite(ctx, this.char.id, 'hurt', 0, 0, SPRITE_HEIGHT, this.facing, opts)
-      : drawSprite(ctx, this.char.id, pose.name, 0, 0, SPRITE_HEIGHT, this.facing, opts);
+    let drawn = false;
+    if (pose.set === 'hit') {
+      drawn = drawHit(ctx, this.char.id, pose.name, 0, 0, SPRITE_HEIGHT, this.facing, opts)
+        || drawSprite(ctx, this.char.id, 'hurt', 0, 0, SPRITE_HEIGHT, this.facing, opts);
+    } else if (pose.set === 'move') {
+      drawn = drawMove(ctx, this.char.id, pose.name, 0, 0, SPRITE_HEIGHT, this.facing, opts)
+        || drawSprite(ctx, this.char.id, 'idle', 0, 0, SPRITE_HEIGHT, this.facing, opts);
+    } else {
+      drawn = drawSprite(ctx, this.char.id, pose.name, 0, 0, SPRITE_HEIGHT, this.facing, opts);
+    }
 
     if (!drawn) {
       drawFighterBody(ctx, this.char, this.joints, {

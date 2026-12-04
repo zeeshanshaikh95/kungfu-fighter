@@ -19,10 +19,20 @@ const HIT_SHEETS = {
   bo: 'assets/sprites/bo-hit.jpg',
 };
 
+// Locomotion art: two walk frames, a sprint lean and an airborne tuck.
+const MOVE_SHEETS = {
+  kaze: 'assets/sprites/kaze-move.jpg',
+  ren: 'assets/sprites/ren-move.jpg',
+  mei: 'assets/sprites/mei-move.jpg',
+  bo: 'assets/sprites/bo-move.jpg',
+};
+
 const CELLS = { idle: [0, 0], punch: [1, 0], kick: [0, 1], hurt: [1, 1] };
+const MOVE_CELLS = { walkA: [0, 0], walkB: [1, 0], run: [0, 1], air: [1, 1] };
 
 const sets = {};
 const hits = {};
+const movesets = {};
 
 // Recoil art is drawn leaning, so its bounding box is shorter than a standing
 // figure; these keep every fighter at the same on-screen size.
@@ -46,6 +56,22 @@ export function preloadSprites() {
     img.src = SHEETS[id];
   }
 
+  for (const id of Object.keys(MOVE_SHEETS)) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      try {
+        movesets[id] = build(img, MOVE_CELLS);
+      } catch {
+        movesets[id] = null;
+      }
+    };
+    img.onerror = () => {
+      movesets[id] = null;
+    };
+    img.src = MOVE_SHEETS[id];
+  }
+
   for (const id of Object.keys(HIT_SHEETS)) {
     const img = new Image();
     img.decoding = 'async';
@@ -65,6 +91,10 @@ export function preloadSprites() {
 
 export function hitReady(id) {
   return !!hits[id];
+}
+
+export function moveReady(id) {
+  return !!movesets[id];
 }
 
 function buildHit(img) {
@@ -91,7 +121,7 @@ export function spriteReady(id) {
   return !!sets[id];
 }
 
-function build(img) {
+function build(img, cells = CELLS) {
   const W = img.naturalWidth;
   const H = img.naturalHeight;
   const c = document.createElement('canvas');
@@ -107,10 +137,11 @@ function build(img) {
   const cw = Math.floor(W / 2);
   const ch = Math.floor(H / 2);
   const out = {};
-  for (const [name, [col, row]] of Object.entries(CELLS)) {
+  for (const [name, [col, row]] of Object.entries(cells)) {
     out[name] = trim(c, col * cw, row * ch, cw, ch);
   }
-  if (!out.idle || !out.idle.h) return null;
+  const ref = out.idle || out.walkA;
+  if (!ref || !ref.h) return null;
   return out;
 }
 
@@ -296,6 +327,15 @@ function blit(ctx, cell, k, x, y, facing, opts) {
   }
   ctx.restore();
   return true;
+}
+
+/** Walk / jump frames, scaled off the first walk frame. */
+export function drawMove(ctx, id, pose, x, y, targetH, facing, opts = {}) {
+  const set = movesets[id];
+  if (!set) return false;
+  const cell = set[pose] || set.walkA;
+  if (!cell) return false;
+  return blit(ctx, cell, targetH / set.walkA.h, x, y, facing, opts);
 }
 
 /** Recoil / knockout art, scaled off the recoil figure so both poses match. */
