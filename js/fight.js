@@ -8,10 +8,15 @@ import {
   hurtPose, koPose, winPose, attackPose,
 } from './pose.js';
 import { drawFighterBody } from './character.js';
+import { drawSprite, drawAura } from './sprites.js';
 import { fx } from './fx.js';
 import { audio } from './audio.js';
 
 const HURT = { standW: 92, standH: 352, crouchW: 104, crouchH: 288 };
+
+const SPRITE_HEIGHT = 374;
+const KICK_MOVES = new Set(['lk', 'hk', 'sweep', 'rise']);
+const PUNCH_MOVES = new Set(['lp', 'hp', 'fire', 'super']);
 
 const EMPTY = {
   left: false, right: false, up: false, down: false,
@@ -275,17 +280,52 @@ export class Fighter {
     this.joints = resolvePose(p);
   }
 
+  /** Which drawn pose to show, and how to lean it. */
+  spritePose() {
+    if (this.ko) return { name: 'hurt', rotate: -1.35 * clamp(this.koT * 2.2, 0, 1), squash: 1 };
+    if (this.stun > 0) return { name: 'hurt', squash: 1 };
+
+    if (this.action) {
+      const a = this.action;
+      const hit = a.mv.startup + a.mv.active;
+      const strike = hit / (hit + a.mv.recovery);
+      const u = a.t / a.dur;
+      if (KICK_MOVES.has(a.key) && u <= strike + 0.06) return { name: 'kick', squash: 1 };
+      if (PUNCH_MOVES.has(a.key) && u <= strike + 0.06) return { name: 'punch', squash: 1 };
+      return { name: 'idle', squash: 1 };
+    }
+
+    if (this.air) return { name: 'idle', squash: 1.03 };
+    if (this.crouch) return { name: 'idle', squash: 0.87 };
+    if (Math.abs(this.vx) > 30) return { name: 'idle', squash: 1 + Math.sin(this.walkPhase * 2) * 0.025 };
+    return { name: 'idle', squash: 1 + Math.sin(this.animTime * 2.4) * 0.012 };
+  }
+
   draw(ctx) {
     const tint = this.hitFlash > 0.35 ? '#ffffff' : null;
+    const alpha = this.ko ? clamp(1.1 - this.koT * 0.12, 0.62, 1) : 1;
+    const pose = this.spritePose();
+
     ctx.save();
     ctx.translate(this.x, this.y);
-    drawFighterBody(ctx, this.char, this.joints, {
-      facing: this.facing,
-      t: this.animTime,
-      tint,
-      aura: this.power >= MAX_POWER && !this.ko,
-      alpha: this.ko ? clamp(1.1 - this.koT * 0.12, 0.62, 1) : 1,
+
+    if (this.power >= MAX_POWER && !this.ko) drawAura(ctx, this.char, this.animTime);
+    const drawn = drawSprite(ctx, this.char.id, pose.name, 0, 0, SPRITE_HEIGHT, this.facing, {
+      squash: pose.squash,
+      rotate: pose.rotate || 0,
+      alpha,
+      flash: this.hitFlash > 0 ? this.hitFlash : 0,
     });
+
+    if (!drawn) {
+      drawFighterBody(ctx, this.char, this.joints, {
+        facing: this.facing,
+        t: this.animTime,
+        tint,
+        aura: this.power >= MAX_POWER && !this.ko,
+        alpha,
+      });
+    }
     ctx.restore();
   }
 }

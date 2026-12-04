@@ -7,6 +7,7 @@ import { aiIntent, makeAI } from './ai.js';
 import { audio } from './audio.js';
 import { TouchControls } from './touch.js';
 import { preloadArt } from './art.js';
+import { preloadSprites } from './sprites.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
@@ -239,6 +240,7 @@ const game = new Game();
 window.kungfu = game;
 game.touch = new TouchControls(canvas, game, viewport);
 preloadArt();
+preloadSprites();
 
 resize();
 window.addEventListener('resize', resize);
