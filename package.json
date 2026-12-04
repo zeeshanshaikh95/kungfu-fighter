@@ -1,0 +1,12 @@
+{
+  "name": "kungfu-battle",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Kungfu BATTLE — an HD 2D martial arts fighter built on canvas",
+  "scripts": {
+    "dev": "node serve.mjs",
+    "start": "node serve.mjs",
+    "check": "node --check js/main.js"
+  }
+}
