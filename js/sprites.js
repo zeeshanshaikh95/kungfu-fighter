@@ -11,9 +11,23 @@ const SHEETS = {
   bo: 'assets/sprites/bo.jpg',
 };
 
+// Side-by-side hit art: hard recoil on the left, knocked out on the right.
+const HIT_SHEETS = {
+  kaze: 'assets/sprites/kaze-hit.jpg',
+  ren: 'assets/sprites/ren-hit.jpg',
+  mei: 'assets/sprites/mei-hit.jpg',
+  bo: 'assets/sprites/bo-hit.jpg',
+};
+
 const CELLS = { idle: [0, 0], punch: [1, 0], kick: [0, 1], hurt: [1, 1] };
 
 const sets = {};
+const hits = {};
+
+// Recoil art is drawn leaning, so its bounding box is shorter than a standing
+// figure; these keep every fighter at the same on-screen size.
+const HIT_SCALE = 1.12;
+const HIT_TUNE = { kaze: 1, ren: 1, mei: 1.06, bo: 0.95 };
 
 export function preloadSprites() {
   for (const id of Object.keys(SHEETS)) {
@@ -31,6 +45,46 @@ export function preloadSprites() {
     };
     img.src = SHEETS[id];
   }
+
+  for (const id of Object.keys(HIT_SHEETS)) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      try {
+        hits[id] = buildHit(img);
+      } catch {
+        hits[id] = null;
+      }
+    };
+    img.onerror = () => {
+      hits[id] = null;
+    };
+    img.src = HIT_SHEETS[id];
+  }
+}
+
+export function hitReady(id) {
+  return !!hits[id];
+}
+
+function buildHit(img) {
+  const W = img.naturalWidth;
+  const H = img.naturalHeight;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+
+  const data = g.getImageData(0, 0, W, H);
+  keyWhite(data, W, H);
+  g.putImageData(data, 0, 0);
+
+  const cw = Math.floor(W / 2);
+  const hit = trim(c, 0, 0, cw, H);
+  const ko = trim(c, cw, 0, W - cw, H);
+  if (!hit) return null;
+  return { hit, ko: ko || hit, refH: hit.h };
 }
 
 export function spriteReady(id) {
@@ -66,7 +120,17 @@ function keyWhite(img, W, H) {
   const d = img.data;
   const seen = new Uint8Array(W * H);
   const stack = [];
-  const light = (i) => d[i * 4] > 236 && d[i * 4 + 1] > 236 && d[i * 4 + 2] > 236;
+  // background is flat white; neutral light greys are the studio shadow and
+  // go too, while warm skin and outlined white cloth stay (their saturation
+  // or their ink outline keeps them out of the fill)
+  const light = (i) => {
+    const r = d[i * 4];
+    const g = d[i * 4 + 1];
+    const b = d[i * 4 + 2];
+    const mx = Math.max(r, g, b);
+    const mn = Math.min(r, g, b);
+    return mx > 223 && mx - mn < 17;
+  };
 
   const push = (x, y) => {
     if (x < 0 || y < 0 || x >= W || y >= H) return;
@@ -116,6 +180,41 @@ function keyWhite(img, W, H) {
   }
 }
 
+function dropStrays(d, w, h) {
+  const seen = new Uint8Array(w * h);
+  const stack = [];
+  let best = null;
+  let bestSize = 0;
+
+  for (let i = 0; i < w * h; i++) {
+    if (seen[i] || d[i * 4 + 3] <= 12) continue;
+    const cells = [];
+    seen[i] = 1;
+    stack.push(i);
+    while (stack.length) {
+      const j = stack.pop();
+      cells.push(j);
+      const x = j % w;
+      const y = (j / w) | 0;
+      if (x > 0 && !seen[j - 1] && d[(j - 1) * 4 + 3] > 12) { seen[j - 1] = 1; stack.push(j - 1); }
+      if (x < w - 1 && !seen[j + 1] && d[(j + 1) * 4 + 3] > 12) { seen[j + 1] = 1; stack.push(j + 1); }
+      if (y > 0 && !seen[j - w] && d[(j - w) * 4 + 3] > 12) { seen[j - w] = 1; stack.push(j - w); }
+      if (y < h - 1 && !seen[j + w] && d[(j + w) * 4 + 3] > 12) { seen[j + w] = 1; stack.push(j + w); }
+    }
+    if (cells.length > bestSize) {
+      bestSize = cells.length;
+      best = cells;
+    }
+  }
+
+  if (!best) return;
+  const keep = new Uint8Array(w * h);
+  for (const j of best) keep[j] = 1;
+  for (let i = 0; i < w * h; i++) {
+    if (!keep[i]) d[i * 4 + 3] = 0;
+  }
+}
+
 function trim(src, x0, y0, w, h) {
   const g = src.getContext('2d', { willReadFrequently: true });
   const img = g.getImageData(x0, y0, w, h);
@@ -125,6 +224,25 @@ function trim(src, x0, y0, w, h) {
   let minY = h;
   let maxX = -1;
   let maxY = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (d[(y * w + x) * 4 + 3] > 12) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return null;
+
+  // keep only the figure itself: stray floating fragments (a detached fist,
+  // a fleck of background) are separate blobs and get dropped here
+  dropStrays(d, w, h);
+  minX = w;
+  minY = h;
+  maxX = -1;
+  maxY = -1;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (d[(y * w + x) * 4 + 3] > 12) {
@@ -156,7 +274,10 @@ export function drawSprite(ctx, id, pose, x, y, targetH, facing, opts = {}) {
   const cell = set[pose] || set.idle;
   if (!cell) return false;
 
-  const k = targetH / set.idle.h;
+  return blit(ctx, cell, targetH / set.idle.h, x, y, facing, opts);
+}
+
+function blit(ctx, cell, k, x, y, facing, opts) {
   const w = cell.w * k;
   const h = cell.h * k;
 
@@ -175,6 +296,16 @@ export function drawSprite(ctx, id, pose, x, y, targetH, facing, opts = {}) {
   }
   ctx.restore();
   return true;
+}
+
+/** Recoil / knockout art, scaled off the recoil figure so both poses match. */
+export function drawHit(ctx, id, pose, x, y, targetH, facing, opts = {}) {
+  const set = hits[id];
+  if (!set) return false;
+  const cell = set[pose] || set.hit;
+  if (!cell) return false;
+  const tune = HIT_TUNE[id] || 1;
+  return blit(ctx, cell, (targetH * HIT_SCALE * tune) / set.refH, x, y, facing, opts);
 }
 
 export function drawAura(ctx, char, t) {

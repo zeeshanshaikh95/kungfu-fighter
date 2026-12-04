@@ -8,7 +8,7 @@ import {
   hurtPose, koPose, winPose, attackPose,
 } from './pose.js';
 import { drawFighterBody } from './character.js';
-import { drawSprite, drawAura } from './sprites.js';
+import { drawSprite, drawHit, drawAura } from './sprites.js';
 import { fx } from './fx.js';
 import { audio } from './audio.js';
 
@@ -282,8 +282,13 @@ export class Fighter {
 
   /** Which drawn pose to show, and how to lean it. */
   spritePose() {
-    if (this.ko) return { name: 'hurt', rotate: -1.35 * clamp(this.koT * 2.2, 0, 1), squash: 1 };
-    if (this.stun > 0) return { name: 'hurt', squash: 1 };
+    if (this.ko) {
+      const k = clamp(this.koT * 3, 0, 1);
+      return k < 0.4
+        ? { name: 'hit', set: 'hit', rotate: -1.2 * (k / 0.4), squash: 1 }
+        : { name: 'ko', set: 'hit', squash: 1 };
+    }
+    if (this.stun > 0) return { name: 'hit', set: 'hit', squash: 1 };
 
     if (this.action) {
       const a = this.action;
@@ -310,12 +315,16 @@ export class Fighter {
     ctx.translate(this.x, this.y);
 
     if (this.power >= MAX_POWER && !this.ko) drawAura(ctx, this.char, this.animTime);
-    const drawn = drawSprite(ctx, this.char.id, pose.name, 0, 0, SPRITE_HEIGHT, this.facing, {
+    const opts = {
       squash: pose.squash,
       rotate: pose.rotate || 0,
       alpha,
       flash: this.hitFlash > 0 ? this.hitFlash : 0,
-    });
+    };
+    const drawn = pose.set === 'hit'
+      ? drawHit(ctx, this.char.id, pose.name, 0, 0, SPRITE_HEIGHT, this.facing, opts)
+        || drawSprite(ctx, this.char.id, 'hurt', 0, 0, SPRITE_HEIGHT, this.facing, opts)
+      : drawSprite(ctx, this.char.id, pose.name, 0, 0, SPRITE_HEIGHT, this.facing, opts);
 
     if (!drawn) {
       drawFighterBody(ctx, this.char, this.joints, {
